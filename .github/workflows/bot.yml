@@ -1,0 +1,36 @@
+name: bot
+on:
+  schedule:
+    - cron: "55 */5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: run bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          FERNET_KEY: ${{ secrets.FERNET_KEY }}
+        run: timeout 21000 python -m src.bot || true
+      - name: commit state
+        if: always()
+        run: |
+          git config user.name "chop-bot"
+          git config user.email "chop-bot@users.noreply.github.com"
+          git add data/state.enc data/proxies.enc || true
+          git commit -m "state $(date -u +%FT%TZ)" || echo "no changes"
+          git push || true

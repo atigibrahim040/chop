@@ -1,0 +1,34 @@
+name: scrape
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: run profiler
+        env:
+          FERNET_KEY: ${{ secrets.FERNET_KEY }}
+        run: python -m src.profiler
+      - name: commit stock
+        run: |
+          git config user.name "chop-bot"
+          git config user.email "chop-bot@users.noreply.github.com"
+          git add data/proxies.enc || true
+          git commit -m "scrape $(date -u +%FT%TZ)" || echo "no changes"
+          git push || true
